@@ -10,9 +10,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 **Summary**:
 
-* Corrects the `salt-formula` profile, which said the test jobs apply states. The jobs render each state and run it with `mock=True`, so passing tests do not show that a state works on the target OS (PR link pending)
-* Explains the test requirements files in the `salt-formula` profile: `tests/requirements.txt` and `tests/requirements-el<N>.txt` list OS packages that the Linux job installs with `yum`, and `salt-python-requirements-files` lists files of Python packages installed with `salt-pip` (PR link pending)
-* Adds a Parameters section to the `salt-formula` profile for template-formula layouts: how `map.jinja` layers `mapdata`, reading settings from `mapdata` instead of `salt['pillar.get']`, and putting defaults in `parameters/defaults.yaml` (PR link pending)
+* Corrects the `salt-formula` profile, which said the test jobs apply states. The jobs render each state and run it with `mock=True`, so passing tests do not show that a state works on the target OS ([#1616](https://github.com/plus3it/tardigrade-ci/pull/1616))
+* Explains the test requirements files in the `salt-formula` profile: `tests/requirements.txt` and `tests/requirements-el<N>.txt` list OS packages that the Linux job installs with `yum`, and `salt-python-requirements-files` lists files of Python packages installed with `salt-pip` ([#1616](https://github.com/plus3it/tardigrade-ci/pull/1616))
+* Adds a Parameters section to the `salt-formula` profile for template-formula layouts: how `map.jinja` layers `mapdata`, reading settings from `mapdata` instead of `salt['pillar.get']`, and putting defaults in `parameters/defaults.yaml` ([#1616](https://github.com/plus3it/tardigrade-ci/pull/1616))
 * Updates tool versions:
     * cfn-lint 1.61.0 ([#1612](https://github.com/plus3it/tardigrade-ci/pull/1612))
     * moto 5.2.6 ([#1609](https://github.com/plus3it/tardigrade-ci/pull/1609))
