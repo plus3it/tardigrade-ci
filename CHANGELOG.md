@@ -27,7 +27,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 **Summary**:
 
-* Pins pytest in one place, the root `requirements.txt`, and uses it as a constraint for `make pytest/install` and `make pylint-pytest/install`, so `python/lint` no longer installs pytest 9.2.0 alongside pylint-pytest 1.1.9.post1, which crashes pylint with `'FixtureManager' object has no attribute '_arg2fixturedefs'` (PR link pending)
+* Pins pytest in one place, the root `requirements.txt`, and uses it as a constraint for `make pytest/install` and `make pylint-pytest/install`, so `python/lint` no longer installs pytest 9.2.0 alongside pylint-pytest 1.1.9.post1, which crashes pylint with `'FixtureManager' object has no attribute '_arg2fixturedefs'` ([#1595](https://github.com/plus3it/tardigrade-ci/pull/1595))
 
 ### [0.33.1](https://github.com/plus3it/tardigrade-ci/releases/tag/0.33.1)
 
