@@ -11,9 +11,20 @@ Salt formulas typically have:
 - `README.md` — Documentation
 - Other `README*.md` files or `docs/` — Detailed documentation, for example `README_PillarContents.md` (if present)
 
+## Parameters
+
+These rules apply when `<formula-name>/libmapstack.jinja` exists, which means the formula follows the saltstack-formulas template-formula layout.
+
+- `map.jinja` builds `mapdata` from layered sources. From lowest to highest priority, they are `parameters/defaults.yaml`, the parameter files for the `osarch`, `os_family`, `os`, and `osfinger` grains, the `<formula-name>:lookup` pillar, the `<formula-name>` pillar, and the parameter file for the minion `id`. Parameter files are read from `salt://parameters/` and `salt://<formula-name>/parameters/`, so users can add or override them in their own file roots without changing the formula. A `map_jinja.yaml` file in those directories can change the list of sources. Read `map.jinja` for the exact sources.
+- States import `mapdata` from `map.jinja` and read settings from it. Do not read the formula's settings with `salt['pillar.get']` in a state, because that skips the parameter files and the `lookup` pillar, so users cannot override the setting there.
+- Put the default for a new setting in `parameters/defaults.yaml`, and put OS-specific values in the matching file under `parameters/`. Do not hardcode values in states.
+
 ## Testing
 
-- `.github/workflows/test.yml` calls the reusable `test-salt-linux.yml` workflow from plus3it/actions-workflows (and `test-salt-windows.yml` for formulas that support Windows; Windows-only formulas call only that one). Each job applies a state with `salt-call --local`, using a test pillar directory such as `tests/pillar/<name>`. Linux jobs run in AlmaLinux containers; Windows jobs run on Windows runners.
+- `.github/workflows/test.yml` calls the reusable `test-salt-linux.yml` workflow from plus3it/actions-workflows (and `test-salt-windows.yml` for formulas that support Windows; Windows-only formulas call only that one). Linux jobs run in AlmaLinux containers; Windows jobs run on Windows runners.
+- Each job uses `salt-call --local` with a test pillar directory such as `tests/pillar/<name>`. It syncs custom modules and states (`saltutil.sync_all`), renders the state (`state.show_sls`), and runs it with `mock=True`, so the states make no changes. Passing tests show that the states render with the test pillar. They do not show that the states work on the target OS. Do not treat passing tests as proof that a package, service, or path exists there.
+- Before the Linux job runs the states, it installs OS packages with `yum` from the files in the workflow's `salt-requirements-files` input. By default these are `tests/requirements.txt` and `tests/requirements-el<N>.txt`, where `<N>` is the OS version from the matrix. The job continues when a file is missing. These files list OS package names, such as `salt-minion`, not Python packages. When a state needs an OS package before it runs, add the package to these files. Do not delete them as unused.
+- Python packages that custom modules need go in the files named by the `salt-python-requirements-files` input, which both workflows install with `salt-pip`. This input is empty by default.
 - The state names, OS versions, and pillar directories are matrix values in `test.yml`. When you add a state or a test pillar, add it to the matrix too.
 - When you add or change states or pillar keys, update the test pillar data in `tests/pillar/` and `pillar.example` to match.
 - Some formulas add their own jobs to `test.yml`, such as Kitchen verification or PowerShell linting. Read `test.yml` and mirror the existing jobs.
