@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ### [0.34.0](https://github.com/plus3it/tardigrade-ci/releases/tag/0.34.0)
 
-**Released**: 2026.12.03
+**Released**: 2026.12.04
 
 **Summary**:
 
@@ -17,7 +17,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 * Updates tool versions:
     * cfn-lint 1.61.0 ([#1612](https://github.com/plus3it/tardigrade-ci/pull/1612))
     * moto 5.2.6 ([#1609](https://github.com/plus3it/tardigrade-ci/pull/1609))
-    * pylint 4.1.4 ([#1605](https://github.com/plus3it/tardigrade-ci/pull/1605))
+    * packer 1.16.3 ([#1617](https://github.com/plus3it/tardigrade-ci/pull/1617))
+    * pylint 4.1.5 ([#1618](https://github.com/plus3it/tardigrade-ci/pull/1618))
     * terraform 1.17.2 ([#1608](https://github.com/plus3it/tardigrade-ci/pull/1608))
     * terraform-docs 0.25.1 ([#1601](https://github.com/plus3it/tardigrade-ci/pull/1601))
     * tftest 2.0.0 ([#1611](https://github.com/plus3it/tardigrade-ci/pull/1611))
