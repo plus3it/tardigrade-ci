@@ -114,6 +114,9 @@ guard/program/%:
 guard/python_pkg/%:
 	@ $(PIP) freeze | grep $* > /dev/null || $(SELF) $*/install
 
+guard/ps_module/%: | guard/program/pwsh
+	@ pwsh -NoProfile -NonInteractive -Command "if (-not (Get-Module -ListAvailable -Name '$*')) { exit 1 }" > /dev/null || $(SELF) $$(echo '$*' | tr '[:upper:]' '[:lower:]')/install
+
 $(BIN_DIR):
 	@ echo "[make]: Creating directory '$@'..."
 	mkdir -p $@
@@ -197,6 +200,27 @@ ec/install:
 	$(call stream_github_release,editorconfig-checker,editorconfig-checker,$(EC_VERSION),.name | endswith("$(EC_BASE_NAME)-$(OS)-$(ARCH).tar.gz")) | tar -C "$(BIN_DIR)" -xzv --wildcards --no-anchored $(EC_BASE_NAME)
 	cp "$(BIN_DIR)/$(EC_BASE_NAME)" "$(BIN_DIR)/ec"
 	$(@D) --version
+	@ echo "[$@]: Completed successfully!"
+
+pwsh/install: PWSH_OS := $(if $(filter darwin,$(OS)),osx,$(OS))
+pwsh/install: PWSH_ARCH := $(if $(filter amd64,$(ARCH)),x64,$(ARCH))
+pwsh/install: PWSH_INSTALL_DIR ?= $(HOME)/.local/share/powershell
+pwsh/install: PWSH_VERSION_NUM ?= $(call match_pattern_in_file,$(TARDIGRADE_CI_DOCKERFILE_TOOLS),'mcr.microsoft.com/powershell','$(SEMVER_PATTERN)')
+pwsh/install: export PWSH_VERSION ?= tags/v$(PWSH_VERSION_NUM)
+pwsh/install: | $(BIN_DIR) guard/program/jq
+	@ echo "[$@]: Installing $(@D) $(PWSH_VERSION)..."
+	rm -rf "$(PWSH_INSTALL_DIR)" && mkdir -p "$(PWSH_INSTALL_DIR)"
+	$(call stream_github_release,PowerShell,PowerShell,$(PWSH_VERSION),.name == "powershell-$(PWSH_VERSION_NUM)-$(PWSH_OS)-$(PWSH_ARCH).tar.gz") | tar -C "$(PWSH_INSTALL_DIR)" -xz
+	chmod +x "$(PWSH_INSTALL_DIR)/pwsh"
+	ln -sf "$(PWSH_INSTALL_DIR)/pwsh" "$(BIN_DIR)/pwsh"
+	$(@D) --version
+	@ echo "[$@]: Completed successfully!"
+
+psscriptanalyzer/install: export PSSCRIPTANALYZER_VERSION ?= $(call match_pattern_in_file,$(TARDIGRADE_CI_MISE_TOOLS),'psscriptanalyzer = ','$(SEMVER_PATTERN)')
+psscriptanalyzer/install: | guard/program/pwsh
+	@ echo "[$@]: Installing PSScriptAnalyzer $(PSSCRIPTANALYZER_VERSION)..."
+	pwsh -NoProfile -NonInteractive -Command "Set-PSRepository -Name 'PSGallery' -InstallationPolicy Trusted; Install-Module -Name PSScriptAnalyzer -RequiredVersion '$(PSSCRIPTANALYZER_VERSION)' -Scope CurrentUser -Force"
+	pwsh -NoProfile -NonInteractive -Command "(Get-Module -ListAvailable -Name PSScriptAnalyzer | Select-Object -First 1).Version.ToString()"
 	@ echo "[$@]: Completed successfully!"
 
 install/pip/% install/pip_pkg_with_no_cli/% install/pip_requirements/% pytest/install guard/python_pkg/%: export PIP ?= $(if $(shell which uv 2> /dev/null),uv pip,$(if $(shell pyenv which $(PYTHON) 2> /dev/null),pip,$(PYTHON) -m pip))
@@ -460,6 +484,18 @@ sh/lint: | guard/program/shellcheck
 	$(FIND_SH) | $(XARGS) shellcheck {}
 	@ echo "[$@]: Shell scripts PASSED lint test!"
 
+powershell/%: export FIND_POWERSHELL ?= $(GIT_LS_FILES) -- '*.ps1' '*.psm1' '*.psd1' $(FIND_EXCLUDES)
+powershell/%: export POWERSHELL_FILES ?= $(shell $(FIND_POWERSHELL))
+## Lints PowerShell script files
+powershell/lint:
+	@ $(if $(POWERSHELL_FILES),$(SELF) powershell/lint/exec)
+powershell/lint/exec: export PSSCRIPTANALYZER_ARGS ?= -EnableExit
+powershell/lint/exec: | guard/program/pwsh guard/ps_module/PSScriptAnalyzer guard/program/git
+powershell/lint/exec:
+	@ echo "[$@]: Linting PowerShell scripts..."
+	$(FIND_POWERSHELL) | $(XARGS) pwsh -NoProfile -NonInteractive -Command 'Invoke-ScriptAnalyzer -Path "{}" $(PSSCRIPTANALYZER_ARGS)'
+	@ echo "[$@]: PowerShell scripts PASSED lint test!"
+
 json/%: export FIND_JSON ?= $(GIT_LS_FILES) -- '*.json' $(FIND_EXCLUDES)
 json/validate:
 	@ $(FIND_JSON) | $(XARGS) bash -c 'jq --indent 4 -S . "{}" > /dev/null 2>&1 || (echo "[{}]: Found invalid JSON file: "{}" "; exit 1)'
@@ -700,6 +736,7 @@ project/validate:
 lint/install: black/install pylint/install pylint-pytest/install pydocstyle/install
 lint/install: pytest/install terraform/install terraform-docs/install cfn-lint/install
 lint/install: ec/install shellcheck/install jq/install yamllint/install
+lint/install: pwsh/install psscriptanalyzer/install
 
 install: lint/install
 install: rclone/install packer/install terragrunt/install
@@ -714,7 +751,7 @@ install/build:
 	@ $(SELF) python313/venv
 	@ $(SELF) install
 
-lint: project/validate terraform/lint sh/lint json/lint docs/lint python/lint ec/lint cfn/lint hcl/lint yaml/lint
+lint: project/validate terraform/lint sh/lint json/lint docs/lint python/lint ec/lint cfn/lint hcl/lint yaml/lint powershell/lint
 
 pullrequest: python/format hcl/format terraform/format json/format docs/generate lint
 pr: pullrequest
