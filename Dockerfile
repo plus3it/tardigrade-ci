@@ -14,13 +14,16 @@ ENV USER_GID=${USER_UID}
 USER root
 
 RUN apt-get update -y && apt-get install -y \
-    xz-utils \
+    ca-certificates \
     curl \
     git \
     jq \
-    unzip \
+    libicu72 \
+    libssl3 \
     make \
+    unzip \
     vim \
+    xz-utils \
     && touch /.dockerenv \
     && rm -rf /var/lib/apt/lists/*
 
