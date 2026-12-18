@@ -1,4 +1,5 @@
 [tools]
 jq = "1.8.1"
+psscriptanalyzer = "1.25.0"
 terragrunt = "1.0.0"
 uv = "0.11.3"
