@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+### [0.35.0](https://github.com/plus3it/tardigrade-ci/releases/tag/0.35.0)
+
+**Released**: 2026.12.21
+
+**Summary**:
+
+* Fixes `make docker/run` in a git worktree. A worktree's git directory is outside the project directory, so git failed in the container and lint targets checked every file instead of the files git tracks. `docker/run` now mounts that git directory at the same path (PR link pending)
+* Makes the container's `entrypoint.sh` fail with an error when the project has a `.git` that git cannot read, instead of running the target with empty file lists. Running `make docker/run` from a submodule, or from a worktree created with relative paths, now fails with this error (PR link pending)
+* Adds a Worktrees section to the shared agent instructions: do each task in its own git worktree (including subagents or parallel workers that edit files), create it outside the clone, and the limits of `make docker/run`, the mock stack, and the `tardigrade-ci/` clone in worktrees (PR link pending)
+* Adds the required workflow names to the `salt-formula` profile: `Run salt tests` for `test.yml` and `Run terrafirm integration tests` for `integration.yml`, because the CodeBuild webhooks start the Windows and terrafirm jobs only for those names (PR link pending)
+* Updates tool versions:
+    * black 26.12.0 ([#1622](https://github.com/plus3it/tardigrade-ci/pull/1622))
+    * cfn-lint 1.63.0 ([#1624](https://github.com/plus3it/tardigrade-ci/pull/1624))
+    * moto 5.2.7 ([#1621](https://github.com/plus3it/tardigrade-ci/pull/1621))
+    * pylint 4.2.0 ([#1623](https://github.com/plus3it/tardigrade-ci/pull/1623))
+    * rclone 1.76.1 ([#1625](https://github.com/plus3it/tardigrade-ci/pull/1625))
+    * shellcheck 0.12.0 ([#1620](https://github.com/plus3it/tardigrade-ci/pull/1620))
+    * terraform 1.17.3 ([#1619](https://github.com/plus3it/tardigrade-ci/pull/1619))
+    * yq 4.55.1 ([#1626](https://github.com/plus3it/tardigrade-ci/pull/1626))
+
 ### [0.34.0](https://github.com/plus3it/tardigrade-ci/releases/tag/0.34.0)
 
 **Released**: 2026.12.04
