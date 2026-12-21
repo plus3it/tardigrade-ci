@@ -657,26 +657,25 @@ terraform/pytest: | pytest/$(TERRAFORM_PYTEST_DIR)
 
 .PHONY: mockstack/pytest mockstack/up mockstack/down mockstack/clean
 export INTEGRATION_TEST_BASE_IMAGE_NAME ?= $(shell basename $(PWD))-integration-test
-mockstack/%: export LOCALSTACK_VERSION ?= $(call match_pattern_in_file,$(TARDIGRADE_CI_DOCKERFILE_TOOLS),'localstack/localstack','$(SEMVER_PATTERN)')
 mockstack/%: export MOTO_VERSION ?= $(call match_pattern_in_file,$(TARDIGRADE_CI_DOCKERFILE_TOOLS),'motoserver/moto','$(SEMVER_PATTERN)')
-mockstack/%: export MOCKSTACK ?= localstack
+mockstack/%: export MOCKSTACK ?= mockstack
 mockstack/pytest:
-	@ echo "[$@] Running Terraform tests against LocalStack"
+	@ echo "[$@] Running Terraform tests against the mock AWS stack (moto)"
 	DOCKER_RUN_FLAGS="--network terraform_pytest_default --rm -e MOCKSTACK_HOST=$(MOCKSTACK) -e PYTEST_ARGS=\"$(PYTEST_ARGS)\"" \
 		IMAGE_NAME=$(INTEGRATION_TEST_BASE_IMAGE_NAME):latest \
 		$(SELF) docker/run target=terraform/pytest
 	@ echo "[$@]: Completed successfully!"
 
 mockstack/up:
-	@ echo "[$@] Starting LocalStack container"
-	TERRAFORM_PYTEST_DIR=$(TERRAFORM_PYTEST_DIR) docker compose -f $(TERRAFORM_PYTEST_DIR)/docker-compose-localstack.yml up --detach
+	@ echo "[$@] Starting the mock AWS stack (moto) container"
+	docker compose -f $(TERRAFORM_PYTEST_DIR)/docker-compose-mockstack.yml up --detach
 
 mockstack/down:
-	@ echo "[$@] Stopping LocalStack container"
-	TERRAFORM_PYTEST_DIR=$(TERRAFORM_PYTEST_DIR) docker compose -f $(TERRAFORM_PYTEST_DIR)/docker-compose-localstack.yml down
+	@ echo "[$@] Stopping the mock AWS stack (moto) container"
+	docker compose -f $(TERRAFORM_PYTEST_DIR)/docker-compose-mockstack.yml down
 
 mockstack/clean: | mockstack/down
-	@ echo "[$@] Stopping and removing LocalStack image"
+	@ echo "[$@] Removing the integration test images"
 	set +o pipefail; docker images --format="table {{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.Created}}\t{{.Size}}" | grep $(shell basename $(PWD)) | \
 		awk '{print $$1 ":" $$2}' | xargs -r docker rmi
 
