@@ -1,7 +1,6 @@
 """Fixtures and command line processing for testing Terraform installation."""
 
 from pathlib import Path
-import warnings
 
 import pytest
 
@@ -24,11 +23,6 @@ def pytest_addoption(parser):
         action="store",
         default=str(Path(Path.cwd() / "tests")),
         help="Directory of Terraform files under test; default: './tests'",
-    )
-    parser.addoption(
-        "--use-localstack",
-        action="store_true",
-        help="Use localstack and moto to mock AWS services",
     )
 
 
@@ -82,8 +76,6 @@ def is_mock(request, aws_credentials):
 
     if request.config.option.alternate_profile:
         pytest.exit(msg="conflicting options: 'alternate_profile' and 'nomock'")
-    elif request.config.option.use_localstack:
-        warnings.warn(UserWarning("Ignoring command line option: 'use_localstack'"))
 
     return False
 
@@ -95,12 +87,6 @@ def tf_dir(request):
     if not Path(terraform_dir).exists():
         pytest.exit(msg=f"'{terraform_dir}' is a non-existent directory")
     return Path(terraform_dir).resolve()
-
-
-@pytest.fixture(scope="session")
-def use_localstack(request):
-    """Return True if localstack is to be used for mock services."""
-    return request.config.option.use_localstack
 
 
 def pytest_generate_tests(metafunc):
