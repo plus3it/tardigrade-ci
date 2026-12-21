@@ -10,10 +10,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 **Summary**:
 
-* Fixes `make docker/run` in a git worktree. A worktree's git directory is outside the project directory, so git failed in the container and lint targets checked every file instead of the files git tracks. `docker/run` now mounts that git directory at the same path (PR link pending)
-* Makes the container's `entrypoint.sh` fail with an error when the project has a `.git` that git cannot read, instead of running the target with empty file lists. Running `make docker/run` from a submodule, or from a worktree created with relative paths, now fails with this error (PR link pending)
-* Adds a Worktrees section to the shared agent instructions: do each task in its own git worktree (including subagents or parallel workers that edit files), create it outside the clone, and the limits of `make docker/run`, the mock stack, and the `tardigrade-ci/` clone in worktrees (PR link pending)
-* Adds the required workflow names to the `salt-formula` profile: `Run salt tests` for `test.yml` and `Run terrafirm integration tests` for `integration.yml`, because the CodeBuild webhooks start the Windows and terrafirm jobs only for those names (PR link pending)
+* Fixes `make docker/run` in a git worktree. A worktree's git directory is outside the project directory, so git failed in the container and lint targets checked every file instead of the files git tracks. `docker/run` now mounts that git directory at the same path ([#1628](https://github.com/plus3it/tardigrade-ci/pull/1628))
+* Makes the container's `entrypoint.sh` fail with an error when the project has a `.git` that git cannot read, instead of running the target with empty file lists. Running `make docker/run` from a submodule, or from a worktree created with relative paths, now fails with this error ([#1628](https://github.com/plus3it/tardigrade-ci/pull/1628))
+* Adds a Worktrees section to the shared agent instructions: do each task in its own git worktree (including subagents or parallel workers that edit files), create it outside the clone, and the limits of `make docker/run`, the mock stack, and the `tardigrade-ci/` clone in worktrees ([#1628](https://github.com/plus3it/tardigrade-ci/pull/1628))
+* Adds the required workflow names to the `salt-formula` profile: `Run salt tests` for `test.yml` and `Run terrafirm integration tests` for `integration.yml`, because the CodeBuild webhooks start the Windows and terrafirm jobs only for those names ([#1628](https://github.com/plus3it/tardigrade-ci/pull/1628))
 * Updates tool versions:
     * black 26.12.0 ([#1622](https://github.com/plus3it/tardigrade-ci/pull/1622))
     * cfn-lint 1.63.0 ([#1624](https://github.com/plus3it/tardigrade-ci/pull/1624))
