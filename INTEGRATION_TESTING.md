@@ -2,7 +2,7 @@
 
 The tardigrade-ci `Makefile` provides targets to facilitate
 integration testing of terraform modules.  The testing can be manual or
-automated; if automated, a mock AWS stack is provided by `LocalStack` and `moto`.
+automated; if automated, a mock AWS stack is provided by `moto` server.
 
 This document describes the integration-specific `Makefile` targets and
 the environment variables to customize those targets.  In addition,
@@ -21,9 +21,10 @@ changes to incorporate automated integration testing.
 
 Defaults:
 
-* Tests use the `moto` server for mock AWS services. Set `USE_LOCALSTACK`
-(option "use-localstack") to send requests to `LocalStack` instead. The former
-`ONLY_MOTO` variable and "only-moto" option are obsolete and have no effect.
+* Tests use the `moto` server for mock AWS services. It runs in a container
+named `mockstack`, on port 4615. LocalStack is no longer supported; the
+`USE_LOCALSTACK` and `ONLY_MOTO` variables have no effect, and the
+"use-localstack" and "only-moto" options are removed.
 * The Terraform modules used for the integration tests are expected to
 be located in the directory `tests` off the repo\'s root directory.
 
@@ -32,7 +33,8 @@ be located in the directory `tests` off the repo\'s root directory.
 | Environment variable             | Default value |
 | -------------------------------- | --------------------------------------- |
 | INTEGRATION_TEST_BASE_IMAGE_NAME | $(basename $PWD)-integration-test |
-| USE_LOCALSTACK                   | Unset; when set, adds "--use-localstack" to the pytest arguments |
+| MOCKSTACK                        | mockstack; the hostname the tests use to reach moto |
+| MOTO_VERSION                     | The `motoserver/moto` version pinned in `Dockerfile.tools` |
 | PYTEST_ARGS                      | |
 | TERRAFORM_PYTEST_DIR             | $PWD/tests/terraform/pytest |
 
@@ -43,9 +45,8 @@ PYTEST_ARGS.
 
 | Command line option | Description |
 | ------------------- | ----------------------------------------------- |
-| --nomock            | Use AWS, not mocked AWS services.  Takes precedence over the "--use-localstack" option. |
+| --nomock            | Use AWS, not mocked AWS services. |
 | --alternate-profile | Configure an alternate profile in addition to default profile |
-| --use-localstack    | Use LocalStack, instead of moto, for mock AWS services |
 | --tf-dir=TF_DIR     | Directory of Terraform files under test; default: './tests' |
 
 ## Executing a Terraform test
@@ -77,7 +78,7 @@ the test.  It creates two terraform state files, one for the prereq and
 one for the test config.
 
 To verify that a Terraform test will work, bring up the default AWS mock
-stack (`LocalStack`) first, then execute the test:
+stack (`moto`) first, then execute the test:
 
 ```bash
 make mockstack/up
@@ -94,21 +95,11 @@ make terraform/pytest PYTEST_ARGS="-k groups"
 make mockstack/clean
 ```
 
-Alternatively, in lieu of running `make mockstack/up`, LocalStack can be
-run from the command line in a separate window. This will provide you with
-a running log, although you could view the docker log (with no debugging)
-when using `make mockstack/up`.
+To follow the requests moto receives while a test runs, view the
+container's log in a separate window:
 
-```
-pip install localstack
-
-# Most of the AWS services are started here, but the list can be tailored
-# to just the ones needed for the test.
-DEBUG=1 SERVICES=ec2,iam,sts,s3,kms,cloudformation,cloudwatch,events,lambda,route53,ssm,sns,sqs,glue,dynamodb \
-localstack start
-
-# Wait for a LocalStack to issue the "Ready" message before starting a test.
-# To exit LocalStack, type Ctrl-C.
+```bash
+docker logs -f mockstack
 ```
 
 ## Potential CI/CD changes 
