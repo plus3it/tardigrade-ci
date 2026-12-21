@@ -612,6 +612,11 @@ docker/run: export target ?= help
 docker/run: export entrypoint ?= entrypoint.sh
 docker/run: export DOCKER_USERNS ?=
 docker/run: export PODMAN_USERNS ?= keep-id:uid=1001,gid=1001
+# A git worktree keeps its git directory outside $(PWD). Mount that directory at
+# the same path, so git works in the container. This needs the absolute path that
+# `git worktree add` writes by default. Submodules, and worktrees created with
+# relative paths, use a relative path that this mount does not cover.
+docker/run: DOCKER_GIT_COMMON_DIR ?= $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 docker/run: | guard/env/TARDIGRADE_CI_PATH guard/env/TARDIGRADE_CI_PROJECT
 	@ echo "[$@]: Checking the image '$(IMAGE_NAME)' exists..."
 	@ if docker image inspect $(IMAGE_NAME) > /dev/null 2>&1; \
@@ -627,6 +632,7 @@ docker/run: | guard/env/TARDIGRADE_CI_PATH guard/env/TARDIGRADE_CI_PROJECT
 	docker run $(DOCKER_RUN_FLAGS) \
 	$$userns \
 	-v "$(PWD)/:/workdir/" \
+	$(if $(filter-out $(PWD)/.git,$(DOCKER_GIT_COMMON_DIR)),-v "$(DOCKER_GIT_COMMON_DIR)/:$(DOCKER_GIT_COMMON_DIR)/",) \
 	-v "$(TARDIGRADE_CI_PATH)/:/$(TARDIGRADE_CI_PROJECT)/" \
 	-v "$(HOME)/.aws/:/home/$(TARDIGRADE_CI_PROJECT)/.aws/:ro" \
 	-e AWS_DEFAULT_REGION=$(AWS_DEFAULT_REGION) \
