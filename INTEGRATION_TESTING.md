@@ -102,7 +102,7 @@ container's log in a separate window:
 docker logs -f mockstack
 ```
 
-## Potential CI/CD changes 
+## Potential CI/CD changes
 
 These are suggested changes and may not apply to all repos:
 
@@ -114,14 +114,20 @@ These are suggested changes and may not apply to all repos:
 tests/__pycache__/
 ```
 
-2.  For a Travis workflow, logic similar to the following can be added
-    to the `.travis.yml` file:
+2.  On GitHub, call the reusable `test.yml` workflow from
+    [plus3it/actions-workflows](https://github.com/plus3it/actions-workflows).
+    Its `mockstacktest` job runs `make mockstack/up`, `make mockstack/pytest`,
+    and `make mockstack/clean`. Pin the workflow to a commit SHA:
 
-```bash
-- stage: test
-  name: Terraform Integration Tests
-  install:
-    - make mockstack/up
-  script: make mockstack/pytest
-  after_script: make mockstack/clean
+```yaml
+name: Run test jobs
+on:
+  pull_request:
+
+jobs:
+  test:
+    uses: plus3it/actions-workflows/.github/workflows/test.yml@<commit-sha>
 ```
+
+On other CI systems, run the same three targets, and run
+`make mockstack/clean` even when the tests fail.
