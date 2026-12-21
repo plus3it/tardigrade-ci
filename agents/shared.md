@@ -30,6 +30,16 @@ The shared instructions and profiles describe the usual layout. The repository m
 - If a commit fails because no identity is set, stop and ask the user. If the user gives you an identity for one commit, pass it per command with `git -c user.name=... -c user.email=... commit` or the `GIT_AUTHOR_*` and `GIT_COMMITTER_*` environment variables. Don't write it to configuration.
 - In your final report, mention any git configuration you were asked to change.
 
+## Worktrees
+
+- Do each task in its own git worktree and branch instead of switching branches in an existing checkout. The user, other sessions, or other tools may be working in the main clone or another worktree at the same time, and separate worktrees keep their branches, uncommitted changes, and build output apart. If the user asks you to work in the current checkout, or you are already in a worktree made for this task, use it.
+- Create the worktree outside the repository's clone, with `git worktree add <path> -b <branch> <start-point>`. Inside the clone, the worktree shows up as untracked files, and its make commands use the clone's `tardigrade-ci/` directory instead of their own.
+- The first `make` command in a new worktree clones the pinned tardigrade-ci into the worktree's own `tardigrade-ci/` directory, unless a `tardigrade-ci` directory exists in a parent directory (see "Using external tardigrade-ci" under Tooling).
+- `make docker/run` works in a worktree created by `git worktree add`. It does not work in a submodule, or in a worktree created with relative paths (`--relative-paths` or `worktree.useRelativePaths`); there it stops with an error.
+- Some targets use fixed container names or networks, for example the mock stack in the terraform-module profile. Don't run them from two worktrees at the same time.
+- If you split work across subagents or parallel workers, give each one that edits files its own worktree, and don't let two of them run the same make target at once when it uses a fixed container name or network.
+- Don't remove a worktree you didn't create. In your final report, list the worktrees you created and whether they can be removed.
+
 ## Tooling
 
 - `make lint`, `make test`, and `make <lang>/format` (for example, `make terraform/format`).
