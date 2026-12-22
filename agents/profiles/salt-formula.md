@@ -29,6 +29,7 @@ These rules apply when `<formula-name>/libmapstack.jinja` exists, which means th
 - When you add or change states or pillar keys, update the test pillar data in `tests/pillar/` and `pillar.example` to match.
 - Some formulas add their own jobs to `test.yml`, such as Kitchen verification or PowerShell linting. Read `test.yml` and mirror the existing jobs.
 - `.github/workflows/integration.yml`, when present, runs terrafirm integration tests. It starts on demand (`workflow_dispatch`) or when a pull request review body contains `/build`; a person starts it.
+- Keep the workflow names. The `name:` in `test.yml` must be exactly `Run salt tests`, and in `integration.yml` exactly `Run terrafirm integration tests` (both case-sensitive). The Windows jobs and the terrafirm integration tests run on AWS CodeBuild runners, which a GitHub webhook starts only for workflows with these names. With any other name, those jobs wait in the queue and never start. Use these names when you add either workflow.
 
 ## CI/CD
 

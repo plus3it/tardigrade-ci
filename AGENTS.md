@@ -249,7 +249,10 @@ The image (`Dockerfile`) is based on Debian (version pinned in Dockerfile) and i
 pinned tools, Python runtimes managed by uv, and the Go toolchain. Build via `make docker/build`.
 
 Consumers run targets via `make docker/run target=<target>`. This mounts the current directory
-at `/workdir/`, the tardigrade-ci checkout at `/<project>/`, and `~/.aws/` (read-only).
+at `/workdir/`, the tardigrade-ci checkout at `/<project>/`, and `~/.aws/` (read-only). In a git
+worktree, it also mounts the worktree's git directory at its host path, so git works in the
+container. `entrypoint.sh` stops with an error when the directory has a `.git` that git can't
+read, for example in a submodule, so targets never run with empty file lists.
 
 ## Adding a New Tool
 
