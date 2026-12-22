@@ -25,6 +25,9 @@ Defaults:
 named `mockstack`, on port 4615. LocalStack is no longer supported; the
 `USE_LOCALSTACK` and `ONLY_MOTO` variables have no effect, and the
 "use-localstack" and "only-moto" options are removed.
+* The tests point every AWS service at moto. After `terraform init`, they
+read the service endpoints that the installed AWS provider supports and set
+each one in a provider override file, so no request reaches real AWS.
 * The Terraform modules used for the integration tests are expected to
 be located in the directory `tests` off the repo\'s root directory.
 

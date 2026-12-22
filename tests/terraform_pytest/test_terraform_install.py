@@ -1,6 +1,5 @@
 """Run Terraform plan/apply against each set of Terraform test files."""
 
-import copy
 import glob
 import json
 import os
@@ -13,12 +12,23 @@ import tftest
 AWS_DEFAULT_REGION = os.getenv("AWS_DEFAULT_REGION", default="us-east-1")
 MOCKSTACK_HOST = os.getenv("MOCKSTACK_HOST", default="localhost")
 MOTO_PORT = "4615"
+MOCKSTACK_ENDPOINT = f"http://{MOCKSTACK_HOST}:{MOTO_PORT}"
 
 MOCKSTACK_TF_PROVIDER_OVERRIDE = "tardigrade_ci_provider_override.tf.json"
 
+# Settings for every aws provider block when testing against the mock stack.
+# The endpoints are added after "terraform init"; see mock_endpoints().
+MOCK_AWS_PROVIDER = {
+    "skip_credentials_validation": True,
+    "skip_metadata_api_check": True,
+    "skip_region_validation": True,
+    "skip_requesting_account_id": True,
+    "s3_use_path_style": True,
+}
+
 
 @pytest.fixture(scope="function")
-def tf_test_object(is_mock, tf_dir, tmp_path, aws_provider_override):
+def tf_test_object(is_mock, tf_dir, tmp_path):
     """Return function that will create tf_test object using given subdir."""
 
     def parse_tf_module(tf_module):
@@ -44,253 +54,63 @@ def tf_test_object(is_mock, tf_dir, tmp_path, aws_provider_override):
                 aws_providers.append(provider["aws"])
         return aws_providers
 
-    def write_file(path, content):
-        """Write content to path."""
-        path.write_text(content)
-        return str(path)
-
     def make_tf_test(tf_module):
         """Return a TerraformTest object for given module."""
         tf_test = tftest.TerraformTest(tf_module, basedir=str(tf_dir), env=None)
-        extra_files = []
 
-        # Create an override file that contain endpoints for all the services in use
-        if is_mock:
-            # Get the terraform objects from the test module
-            tf_objects = parse_tf_module(tf_dir / tf_module)
+        if not is_mock:
+            tf_test.setup(upgrade=True, cleanup_on_exit=False)
+            return tf_test
 
-            mock_provider = copy.deepcopy(aws_provider_override)
-            mock_aws_provider = mock_provider["provider"]["aws"][0]
+        # Get the aws providers from the terraform objects in the test module
+        aws_providers = []
+        for tf_object in parse_tf_module(tf_dir / tf_module):
+            aws_providers.extend(tf_aws_providers(tf_object))
 
-            # Get the aws providers from the terraform objects
-            aws_providers = []
-            for tf_object in tf_objects:
-                aws_providers.extend(tf_aws_providers(tf_object))
+        # Merge mock config into each discovered aws provider block so that
+        # any attributes present in the original (e.g. alias, region) are
+        # preserved while mock settings take precedence.
+        mock_providers = [MOCK_AWS_PROVIDER] + [
+            {**provider, **MOCK_AWS_PROVIDER} for provider in aws_providers
+        ]
+        tf_provider_path = Path(tmp_path / MOCKSTACK_TF_PROVIDER_OVERRIDE)
 
-            # Merge mock config into each discovered aws provider block so that
-            # any attributes present in the original (e.g. alias, region) are
-            # preserved while mock settings take precedence.
-            mock_provider["provider"]["aws"].extend(
-                {**provider, **mock_aws_provider} for provider in aws_providers
-            )
-
-            tf_provider_path = Path(tmp_path / MOCKSTACK_TF_PROVIDER_OVERRIDE)
-            extra_files.append(
-                write_file(tf_provider_path, json.dumps(mock_provider, indent=4))
-            )
-        tf_test.setup(extra_files=extra_files, upgrade=True, cleanup_on_exit=False)
+        # The endpoints block only accepts the services the installed aws
+        # provider knows, so init with the mock config first, then point
+        # every service the provider supports at the mock stack.
+        tf_test.setup(
+            extra_files=[write_override(tf_provider_path, mock_providers)],
+            upgrade=True,
+            cleanup_on_exit=False,
+        )
+        endpoints = mock_endpoints(tf_test)
+        write_override(
+            tf_provider_path,
+            [{**provider, "endpoints": endpoints} for provider in mock_providers],
+        )
         return tf_test
 
     return make_tf_test
 
 
-@pytest.fixture(scope="function")
-def aws_provider_override():
-    """Return override config for mock aws provider."""
-    endpoint = f"http://{MOCKSTACK_HOST}:{MOTO_PORT}"
-    return {
-        "provider": {
-            "aws": [
-                {
-                    "skip_credentials_validation": True,
-                    "skip_metadata_api_check": True,
-                    "skip_region_validation": True,
-                    "skip_requesting_account_id": True,
-                    "s3_use_path_style": True,
-                    "endpoints": {
-                        "accessanalyzer": endpoint,
-                        "account": endpoint,
-                        "acm": endpoint,
-                        "acmpca": endpoint,
-                        "amp": endpoint,
-                        "amplify": endpoint,
-                        "apigateway": endpoint,
-                        "apigatewayv2": endpoint,
-                        "appautoscaling": endpoint,
-                        "appconfig": endpoint,
-                        "appflow": endpoint,
-                        "appintegrations": endpoint,
-                        "applicationinsights": endpoint,
-                        "appmesh": endpoint,
-                        "apprunner": endpoint,
-                        "appstream": endpoint,
-                        "appsync": endpoint,
-                        "athena": endpoint,
-                        "auditmanager": endpoint,
-                        "autoscaling": endpoint,
-                        "autoscalingplans": endpoint,
-                        "backup": endpoint,
-                        "batch": endpoint,
-                        "budgets": endpoint,
-                        "ce": endpoint,
-                        "chime": endpoint,
-                        "cloud9": endpoint,
-                        "cloudcontrol": endpoint,
-                        "cloudformation": endpoint,
-                        "cloudfront": endpoint,
-                        "cloudhsmv2": endpoint,
-                        "cloudsearch": endpoint,
-                        "cloudtrail": endpoint,
-                        "cloudwatch": endpoint,
-                        "codeartifact": endpoint,
-                        "codebuild": endpoint,
-                        "codecommit": endpoint,
-                        "codegurureviewer": endpoint,
-                        "codepipeline": endpoint,
-                        "codestarconnections": endpoint,
-                        "codestarnotifications": endpoint,
-                        "cognitoidentity": endpoint,
-                        "cognitoidp": endpoint,
-                        "comprehend": endpoint,
-                        "computeoptimizer": endpoint,
-                        "configservice": endpoint,
-                        "connect": endpoint,
-                        "controltower": endpoint,
-                        "cur": endpoint,
-                        "dataexchange": endpoint,
-                        "datapipeline": endpoint,
-                        "datasync": endpoint,
-                        "dax": endpoint,
-                        "deploy": endpoint,
-                        "detective": endpoint,
-                        "devicefarm": endpoint,
-                        "directconnect": endpoint,
-                        "dlm": endpoint,
-                        "dms": endpoint,
-                        "docdb": endpoint,
-                        "ds": endpoint,
-                        "dynamodb": endpoint,
-                        "ec2": endpoint,
-                        "ecr": endpoint,
-                        "ecrpublic": endpoint,
-                        "ecs": endpoint,
-                        "efs": endpoint,
-                        "eks": endpoint,
-                        "elasticache": endpoint,
-                        "elasticbeanstalk": endpoint,
-                        "elasticsearch": endpoint,
-                        "elastictranscoder": endpoint,
-                        "elb": endpoint,
-                        "elbv2": endpoint,
-                        "emr": endpoint,
-                        "emrcontainers": endpoint,
-                        "emrserverless": endpoint,
-                        "events": endpoint,
-                        "evidently": endpoint,
-                        "finspace": endpoint,
-                        "firehose": endpoint,
-                        "fis": endpoint,
-                        "fms": endpoint,
-                        "fsx": endpoint,
-                        "gamelift": endpoint,
-                        "glacier": endpoint,
-                        "globalaccelerator": endpoint,
-                        "glue": endpoint,
-                        "grafana": endpoint,
-                        "greengrass": endpoint,
-                        "guardduty": endpoint,
-                        "healthlake": endpoint,
-                        "iam": endpoint,
-                        "identitystore": endpoint,
-                        "imagebuilder": endpoint,
-                        "inspector": endpoint,
-                        "inspector2": endpoint,
-                        "iot": endpoint,
-                        "ivs": endpoint,
-                        "ivschat": endpoint,
-                        "kafka": endpoint,
-                        "kafkaconnect": endpoint,
-                        "kendra": endpoint,
-                        "keyspaces": endpoint,
-                        "kinesis": endpoint,
-                        "kinesisanalytics": endpoint,
-                        "kinesisanalyticsv2": endpoint,
-                        "kinesisvideo": endpoint,
-                        "kms": endpoint,
-                        "lakeformation": endpoint,
-                        "lambda": endpoint,
-                        "lexmodels": endpoint,
-                        "licensemanager": endpoint,
-                        "lightsail": endpoint,
-                        "location": endpoint,
-                        "logs": endpoint,
-                        "macie2": endpoint,
-                        "mediaconnect": endpoint,
-                        "mediaconvert": endpoint,
-                        "medialive": endpoint,
-                        "mediapackage": endpoint,
-                        "mediastore": endpoint,
-                        "memorydb": endpoint,
-                        "mq": endpoint,
-                        "mwaa": endpoint,
-                        "neptune": endpoint,
-                        "networkfirewall": endpoint,
-                        "networkmanager": endpoint,
-                        "opensearch": endpoint,
-                        "opensearchserverless": endpoint,
-                        "organizations": endpoint,
-                        "outposts": endpoint,
-                        "pinpoint": endpoint,
-                        "pipes": endpoint,
-                        "pricing": endpoint,
-                        "qldb": endpoint,
-                        "quicksight": endpoint,
-                        "ram": endpoint,
-                        "rbin": endpoint,
-                        "rds": endpoint,
-                        "redshift": endpoint,
-                        "redshiftdata": endpoint,
-                        "redshiftserverless": endpoint,
-                        "resourceexplorer2": endpoint,
-                        "resourcegroups": endpoint,
-                        "resourcegroupstaggingapi": endpoint,
-                        "rolesanywhere": endpoint,
-                        "route53": endpoint,
-                        "route53domains": endpoint,
-                        "route53recoverycontrolconfig": endpoint,
-                        "route53recoveryreadiness": endpoint,
-                        "route53resolver": endpoint,
-                        "rum": endpoint,
-                        "s3": endpoint,
-                        "s3control": endpoint,
-                        "s3outposts": endpoint,
-                        "sagemaker": endpoint,
-                        "scheduler": endpoint,
-                        "schemas": endpoint,
-                        "secretsmanager": endpoint,
-                        "securityhub": endpoint,
-                        "serverlessrepo": endpoint,
-                        "servicecatalog": endpoint,
-                        "servicediscovery": endpoint,
-                        "servicequotas": endpoint,
-                        "ses": endpoint,
-                        "sesv2": endpoint,
-                        "sfn": endpoint,
-                        "shield": endpoint,
-                        "signer": endpoint,
-                        "sns": endpoint,
-                        "sqs": endpoint,
-                        "ssm": endpoint,
-                        "ssmcontacts": endpoint,
-                        "ssmincidents": endpoint,
-                        "ssoadmin": endpoint,
-                        "storagegateway": endpoint,
-                        "sts": endpoint,
-                        "swf": endpoint,
-                        "synthetics": endpoint,
-                        "timestreamwrite": endpoint,
-                        "transcribe": endpoint,
-                        "transfer": endpoint,
-                        "waf": endpoint,
-                        "wafregional": endpoint,
-                        "wafv2": endpoint,
-                        "workspaces": endpoint,
-                        "xray": endpoint,
-                    },
-                }
-            ]
-        }
-    }
+def write_override(path, aws_providers):
+    """Write the aws provider override file to path."""
+    path.write_text(json.dumps({"provider": {"aws": aws_providers}}, indent=4))
+    return str(path)
+
+
+def mock_endpoints(tf_test):
+    """Return an endpoint for every service the installed aws provider supports."""
+    schema = json.loads(tf_test.execute_command("providers", "schema", "-json").out)
+    aws_schema = next(
+        provider_schema
+        for source, provider_schema in schema["provider_schemas"].items()
+        if source.endswith("/hashicorp/aws")
+    )
+    services = aws_schema["provider"]["block"]["block_types"]["endpoints"]["block"][
+        "attributes"
+    ]
+    return {service: MOCKSTACK_ENDPOINT for service in services}
 
 
 def test_modules(subdir, monkeypatch, tf_test_object):
