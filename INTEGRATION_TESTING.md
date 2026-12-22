@@ -48,7 +48,7 @@ PYTEST_ARGS.
 
 | Command line option | Description |
 | ------------------- | ----------------------------------------------- |
-| --nomock            | Use AWS, not mocked AWS services. |
+| --nomock            | Use AWS, not mocked AWS services. See [Testing against real AWS](#testing-against-real-aws). |
 | --alternate-profile | Configure an alternate profile in addition to default profile |
 | --tf-dir=TF_DIR     | Directory of Terraform files under test; default: './tests' |
 
@@ -104,6 +104,65 @@ container's log in a separate window:
 ```bash
 docker logs -f mockstack
 ```
+
+## Testing against real AWS
+
+With `--nomock`, the tests use the AWS provider configuration exactly as
+the test files declare it. They write no provider override and no mock
+credentials, so every request goes to real AWS with the credentials of the
+environment that runs pytest.
+
+The tests create real resources in the account, which can cost money. Each
+test applies its `prereq` directory (if any) and then the test, and destroys
+both afterward, even when an apply fails. The state files stay in each test
+directory, so if a destroy fails, run `terraform destroy` there to remove
+what is left.
+
+Each test is a real Terraform configuration that should work against real
+AWS. The mock stack is the limited side: moto implements only part of the
+AWS services and features. A test that fails against the mock stack may
+pass against real AWS, which is why some modules turn off the mock stack
+test in CI (`mockstacktest-enable: false`) and test against real AWS
+instead.
+
+`--nomock` cannot be combined with `--alternate-profile`.
+
+### On the host
+
+This is the simplest way. Terraform and pytest use your own credentials,
+including environment variables, SSO, and `credential_process`:
+
+```bash
+export AWS_PROFILE=<profile>
+export AWS_DEFAULT_REGION=us-east-1
+make terraform/pytest PYTEST_ARGS="--nomock -v"
+```
+
+This uses the host's `terraform`, `pytest`, and Python packages. Install the
+versions tardigrade-ci pins with `make pytest/install`.
+
+### In the container
+
+`make mockstack/pytest` runs the tests in the same image as CI:
+
+```bash
+make mockstack/up
+AWS_PROFILE=<profile> make mockstack/pytest PYTEST_ARGS="--nomock -v"
+make mockstack/clean
+```
+
+* `make mockstack/up` is still required, because the container joins the
+  mock stack's Docker network. The tests don't send requests to it.
+* The container sees only `AWS_PROFILE`, `AWS_DEFAULT_REGION`, and a
+  read-only mount of `~/.aws`. Environment variable credentials
+  (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`) are
+  not passed in. A profile that uses `credential_process` works only if
+  that program exists in the image. An SSO profile works while its cached
+  token is valid; run `aws sso login` on the host first.
+* Pass `PYTEST_ARGS` to `mockstack/pytest`, not to `docker/run`.
+  `make docker/run target=terraform/pytest PYTEST_ARGS=...` does not pass
+  `PYTEST_ARGS` into the container, so the tests run against the mock stack
+  instead.
 
 ## Potential CI/CD changes
 
