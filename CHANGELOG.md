@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+### [0.36.0](https://github.com/plus3it/tardigrade-ci/releases/tag/0.36.0)
+
+**Released**: 2026.12.23
+
+**Summary**:
+
+* Removes LocalStack. The mock stack now runs the `motoserver/moto` image, at the version pinned in `Dockerfile.tools`, in a container named `mockstack` on port 4615. It no longer installs moto into a LocalStack container at startup. Port 4566 is no longer published, and the compose file is now `docker-compose-mockstack.yml`, so a repository that sets `TERRAFORM_PYTEST_DIR` to its own directory must provide that file ([#1629](https://github.com/plus3it/tardigrade-ci/pull/1629))
+* Removes the `--use-localstack` pytest option and the `USE_LOCALSTACK` make variable. Passing `--use-localstack` in `PYTEST_ARGS` now fails as an unrecognized argument, and `USE_LOCALSTACK` has no effect ([#1629](https://github.com/plus3it/tardigrade-ci/pull/1629))
+* Points every service the installed AWS provider supports at the mock stack. After `terraform init`, the tests read the endpoint keys from `terraform providers schema -json`, replacing a fixed list of 188 services that left services such as bedrock, s3tables, and vpclattice unmocked ([#1629](https://github.com/plus3it/tardigrade-ci/pull/1629))
+* Documents moto server as the only mock stack in `INTEGRATION_TESTING.md`, `AGENTS.md`, and the `terraform-module` profile. The profile now tells agents to remove `USE_LOCALSTACK` and `ONLY_MOTO` from Makefiles ([#1629](https://github.com/plus3it/tardigrade-ci/pull/1629))
+* Adds a "Testing against real AWS" section to `INTEGRATION_TESTING.md` for `--nomock`, covering cleanup and which credentials reach the container, and replaces its Travis example with the actions-workflows `test.yml` call ([#1629](https://github.com/plus3it/tardigrade-ci/pull/1629))
+
 ### [0.35.0](https://github.com/plus3it/tardigrade-ci/releases/tag/0.35.0)
 
 **Released**: 2026.12.21
