@@ -13,6 +13,8 @@ FROM koalaman/shellcheck:v0.12.0 as shellcheck
 
 FROM localstack/localstack:4.14.0 as localstack
 
+FROM mcr.microsoft.com/powershell:7.6.11-debian-12 as pwsh
+
 FROM mikefarah/yq:4.55.1 as yq
 
 FROM motoserver/moto:5.2.7 as moto

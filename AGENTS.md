@@ -28,12 +28,12 @@ Tool versions are pinned in multiple locations. The Makefile extracts versions u
 ### Dockerfile.tools
 
 Container-based tools (terraform, packer, shellcheck, yq, moto, localstack, ec, terraform-docs,
-rclone, bats) are pinned as `FROM` statements. Dependabot updates these via the `docker`
+rclone, bats, pwsh) are pinned as `FROM` statements. Dependabot updates these via the `docker`
 package ecosystem. The Makefile reads versions from this file.
 
 ### mise.toml
 
-Tools installed from GitHub releases (jq, terragrunt, uv) are pinned here. The Makefile
+Tools installed from GitHub releases or package galleries (jq, psscriptanalyzer, terragrunt, uv) are pinned here. The Makefile
 reads versions from this file. `.github/dependabot.yml` has no ecosystem configured for
 `mise.toml`, so these pins are not updated automatically; bump them by hand.
 
@@ -68,6 +68,7 @@ definition. `make help` extracts these comments.
 - `<lang>/format` — format files
 - `guard/program/<tool>` — ensure a program is installed
 - `guard/python_pkg/<package>` — ensure a Python package is installed
+- `guard/ps_module/<module>` — ensure a PowerShell module is installed
 - `guard/env/<VAR>` — ensure an environment variable is set
 
 Guard targets enforce prerequisites. A target declares guards as order-only dependencies:
