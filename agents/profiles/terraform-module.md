@@ -81,7 +81,7 @@ Run exactly these three commands (Docker is required). The mock stack uses a fix
 
 Do not substitute with `make test` or `make docker/run target=test`: they do not start the mock AWS services, and host `make test` uses host Python packages, which can differ from the versions tardigrade-ci pins in its `tests/terraform_pytest/requirements.txt`. If Docker is unavailable, say so in your final report.
 
-Tests use moto by default. Set `USE_LOCALSTACK` (for example, `USE_LOCALSTACK := true` in the Makefile) only if a test needs LocalStack. `ONLY_MOTO` is obsolete and has no effect; if a Makefile still sets it, it can be removed.
+The mock stack is moto server. LocalStack is not supported. If a Makefile still sets `USE_LOCALSTACK` or `ONLY_MOTO`, remove it; neither has any effect.
 
 Each test scenario in `tests/` must contain:
 - `main.tf` — Terraform configuration that uses the module

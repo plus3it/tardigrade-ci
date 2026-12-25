@@ -2,7 +2,7 @@
 
 The tardigrade-ci `Makefile` provides targets to facilitate
 integration testing of terraform modules.  The testing can be manual or
-automated; if automated, a mock AWS stack is provided by `LocalStack` and `moto`.
+automated; if automated, a mock AWS stack is provided by `moto` server.
 
 This document describes the integration-specific `Makefile` targets and
 the environment variables to customize those targets.  In addition,
@@ -21,9 +21,13 @@ changes to incorporate automated integration testing.
 
 Defaults:
 
-* Tests use the `moto` server for mock AWS services. Set `USE_LOCALSTACK`
-(option "use-localstack") to send requests to `LocalStack` instead. The former
-`ONLY_MOTO` variable and "only-moto" option are obsolete and have no effect.
+* Tests use the `moto` server for mock AWS services. It runs in a container
+named `mockstack`, on port 4615. LocalStack is no longer supported; the
+`USE_LOCALSTACK` and `ONLY_MOTO` variables have no effect, and the
+"use-localstack" and "only-moto" options are removed.
+* The tests point every AWS service at moto. After `terraform init`, they
+read the service endpoints that the installed AWS provider supports and set
+each one in a provider override file, so no request reaches real AWS.
 * The Terraform modules used for the integration tests are expected to
 be located in the directory `tests` off the repo\'s root directory.
 
@@ -32,7 +36,8 @@ be located in the directory `tests` off the repo\'s root directory.
 | Environment variable             | Default value |
 | -------------------------------- | --------------------------------------- |
 | INTEGRATION_TEST_BASE_IMAGE_NAME | $(basename $PWD)-integration-test |
-| USE_LOCALSTACK                   | Unset; when set, adds "--use-localstack" to the pytest arguments |
+| MOCKSTACK                        | mockstack; the hostname the tests use to reach moto |
+| MOTO_VERSION                     | The `motoserver/moto` version pinned in `Dockerfile.tools` |
 | PYTEST_ARGS                      | |
 | TERRAFORM_PYTEST_DIR             | $PWD/tests/terraform/pytest |
 
@@ -43,9 +48,8 @@ PYTEST_ARGS.
 
 | Command line option | Description |
 | ------------------- | ----------------------------------------------- |
-| --nomock            | Use AWS, not mocked AWS services.  Takes precedence over the "--use-localstack" option. |
+| --nomock            | Use AWS, not mocked AWS services. See [Testing against real AWS](#testing-against-real-aws). |
 | --alternate-profile | Configure an alternate profile in addition to default profile |
-| --use-localstack    | Use LocalStack, instead of moto, for mock AWS services |
 | --tf-dir=TF_DIR     | Directory of Terraform files under test; default: './tests' |
 
 ## Executing a Terraform test
@@ -77,7 +81,7 @@ the test.  It creates two terraform state files, one for the prereq and
 one for the test config.
 
 To verify that a Terraform test will work, bring up the default AWS mock
-stack (`LocalStack`) first, then execute the test:
+stack (`moto`) first, then execute the test:
 
 ```bash
 make mockstack/up
@@ -94,24 +98,73 @@ make terraform/pytest PYTEST_ARGS="-k groups"
 make mockstack/clean
 ```
 
-Alternatively, in lieu of running `make mockstack/up`, LocalStack can be
-run from the command line in a separate window. This will provide you with
-a running log, although you could view the docker log (with no debugging)
-when using `make mockstack/up`.
+To follow the requests moto receives while a test runs, view the
+container's log in a separate window:
 
-```
-pip install localstack
-
-# Most of the AWS services are started here, but the list can be tailored
-# to just the ones needed for the test.
-DEBUG=1 SERVICES=ec2,iam,sts,s3,kms,cloudformation,cloudwatch,events,lambda,route53,ssm,sns,sqs,glue,dynamodb \
-localstack start
-
-# Wait for a LocalStack to issue the "Ready" message before starting a test.
-# To exit LocalStack, type Ctrl-C.
+```bash
+docker logs -f mockstack
 ```
 
-## Potential CI/CD changes 
+## Testing against real AWS
+
+With `--nomock`, the tests use the AWS provider configuration exactly as
+the test files declare it. They write no provider override and no mock
+credentials, so every request goes to real AWS with the credentials of the
+environment that runs pytest.
+
+The tests create real resources in the account, which can cost money. Each
+test applies its `prereq` directory (if any) and then the test, and destroys
+both afterward, even when an apply fails. The state files stay in each test
+directory, so if a destroy fails, run `terraform destroy` there to remove
+what is left.
+
+Each test is a real Terraform configuration that should work against real
+AWS. The mock stack is the limited side: moto implements only part of the
+AWS services and features. A test that fails against the mock stack may
+pass against real AWS, which is why some modules turn off the mock stack
+test in CI (`mockstacktest-enable: false`) and test against real AWS
+instead.
+
+`--nomock` cannot be combined with `--alternate-profile`.
+
+### On the host
+
+This is the simplest way. Terraform and pytest use your own credentials,
+including environment variables, SSO, and `credential_process`:
+
+```bash
+export AWS_PROFILE=<profile>
+export AWS_DEFAULT_REGION=us-east-1
+make terraform/pytest PYTEST_ARGS="--nomock -v"
+```
+
+This uses the host's `terraform`, `pytest`, and Python packages. Install the
+versions tardigrade-ci pins with `make pytest/install`.
+
+### In the container
+
+`make mockstack/pytest` runs the tests in the same image as CI:
+
+```bash
+make mockstack/up
+AWS_PROFILE=<profile> make mockstack/pytest PYTEST_ARGS="--nomock -v"
+make mockstack/clean
+```
+
+* `make mockstack/up` is still required, because the container joins the
+  mock stack's Docker network. The tests don't send requests to it.
+* The container sees only `AWS_PROFILE`, `AWS_DEFAULT_REGION`, and a
+  read-only mount of `~/.aws`. Environment variable credentials
+  (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`) are
+  not passed in. A profile that uses `credential_process` works only if
+  that program exists in the image. An SSO profile works while its cached
+  token is valid; run `aws sso login` on the host first.
+* Pass `PYTEST_ARGS` to `mockstack/pytest`, not to `docker/run`.
+  `make docker/run target=terraform/pytest PYTEST_ARGS=...` does not pass
+  `PYTEST_ARGS` into the container, so the tests run against the mock stack
+  instead.
+
+## Potential CI/CD changes
 
 These are suggested changes and may not apply to all repos:
 
@@ -123,14 +176,20 @@ These are suggested changes and may not apply to all repos:
 tests/__pycache__/
 ```
 
-2.  For a Travis workflow, logic similar to the following can be added
-    to the `.travis.yml` file:
+2.  On GitHub, call the reusable `test.yml` workflow from
+    [plus3it/actions-workflows](https://github.com/plus3it/actions-workflows).
+    Its `mockstacktest` job runs `make mockstack/up`, `make mockstack/pytest`,
+    and `make mockstack/clean`. Pin the workflow to a commit SHA:
 
-```bash
-- stage: test
-  name: Terraform Integration Tests
-  install:
-    - make mockstack/up
-  script: make mockstack/pytest
-  after_script: make mockstack/clean
+```yaml
+name: Run test jobs
+on:
+  pull_request:
+
+jobs:
+  test:
+    uses: plus3it/actions-workflows/.github/workflows/test.yml@<commit-sha>
 ```
+
+On other CI systems, run the same three targets, and run
+`make mockstack/clean` even when the tests fail.

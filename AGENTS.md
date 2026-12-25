@@ -27,7 +27,7 @@ Tool versions are pinned in multiple locations. The Makefile extracts versions u
 
 ### Dockerfile.tools
 
-Container-based tools (terraform, packer, shellcheck, yq, moto, localstack, ec, terraform-docs,
+Container-based tools (terraform, packer, shellcheck, yq, moto, ec, terraform-docs,
 rclone, bats) are pinned as `FROM` statements. Dependabot updates these via the `docker`
 package ecosystem. The Makefile reads versions from this file.
 
@@ -175,8 +175,8 @@ CI runs BATS tests on every PR (see `.github/workflows/build.yml`).
 ### Integration Tests
 
 `make test` (aliased to `terraform/pytest`) runs integration tests for terraform module
-testing support. Tests use moto by default; set `USE_LOCALSTACK` to use LocalStack instead.
-`ONLY_MOTO` is obsolete and has no effect. See INTEGRATION_TESTING.md for details:
+testing support. Tests run against moto server, in a container named `mockstack`. LocalStack is
+not supported; `USE_LOCALSTACK` and `ONLY_MOTO` have no effect. See INTEGRATION_TESTING.md for details:
 
 - `make mockstack/pytest` — run pytest in a Docker container with mock AWS
 - `make terraform/pytest` — run pytest (requires mock stack already running)

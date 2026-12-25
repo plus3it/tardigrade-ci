@@ -1,0 +1,17 @@
+version: "3.3"
+
+networks:
+  default:
+    name: terraform_pytest_default
+
+services:
+  mockstack:
+    container_name: mockstack
+    image: "motoserver/moto:${MOTO_VERSION:-latest}"
+    command: ["-p", "4615"]
+    ports:
+      - "4615:4615"
+    environment:
+      - MOTO_DOCKER_NETWORK_NAME=terraform_pytest_default
+    volumes:
+      - "${DOCKER_HOST:-/var/run/docker.sock}:/var/run/docker.sock"
